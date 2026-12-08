@@ -108,13 +108,23 @@ describe('Capabilities Requirements', () => {
   });
 
   describe('Requirements and components consistency', () => {
-    it('should only have requirements for components that exist', () => {
+    it.each(VALID_REQUIREMENT_COMPONENTS)(
+      'should only have %s requirements if the component exists',
+      (component) => {
+        if (capabilities.requirements?.[component]) {
+          expect(capabilities.components[component]).toBeDefined();
+        }
+      }
+    );
+
+    it('should not have requirements for non-existent components', () => {
       if (capabilities.requirements) {
-        Object.keys(capabilities.requirements).forEach((component) => {
-          expect(
-            capabilities.components[component as keyof Capabilities['components']]
-          ).toBeDefined();
-        });
+        // Covers any requirement key, including ones not defined in the spec
+        const componentKeys = Object.keys(capabilities.components);
+        const missing = Object.keys(capabilities.requirements).filter(
+          (component) => !componentKeys.includes(component)
+        );
+        expect(missing).toEqual([]);
       }
     });
   });
