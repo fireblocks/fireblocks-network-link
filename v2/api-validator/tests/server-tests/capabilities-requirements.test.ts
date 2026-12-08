@@ -5,6 +5,23 @@ import {
   WithdrawalAddressPolicyRequirement,
 } from '../../src/client/generated';
 
+// Keys of CapabilitiesWithRequirements in the OpenAPI spec
+const VALID_REQUIREMENT_COMPONENTS: (keyof CapabilitiesWithRequirements)[] = [
+  'accounts',
+  'balances',
+  'transfers',
+  'transfersBlockchain',
+  'transfersFiat',
+  'transfersPeerAccounts',
+  'transfersInternal',
+  'liquidity',
+  'ramps',
+  'rates',
+];
+
+// Keys of CommonCapabilityRequirements in the OpenAPI spec
+const COMMON_REQUIREMENT_KEYS = ['userIdentification'];
+
 describe('Capabilities Requirements', () => {
   let client: Client;
   let capabilities: Capabilities;
@@ -22,13 +39,25 @@ describe('Capabilities Requirements', () => {
       }
     });
 
-    it('should only contain transfersBlockchain requirements', () => {
+    it('should only contain requirements for components defined in the spec', () => {
       if (capabilities.requirements) {
-        const validKeys = ['transfersBlockchain'];
         const actualKeys = Object.keys(capabilities.requirements);
         actualKeys.forEach((key) => {
-          expect(validKeys).toContain(key);
+          expect(VALID_REQUIREMENT_COMPONENTS).toContain(key);
         });
+      }
+    });
+
+    it('should only contain common requirement types for non-blockchain components', () => {
+      if (capabilities.requirements) {
+        Object.entries(capabilities.requirements)
+          .filter(([component]) => component !== 'transfersBlockchain')
+          .forEach(([, reqs]) => {
+            expect(typeof reqs).toBe('object');
+            Object.keys(reqs ?? {}).forEach((key) => {
+              expect(COMMON_REQUIREMENT_KEYS).toContain(key);
+            });
+          });
       }
     });
   });
@@ -44,7 +73,7 @@ describe('Capabilities Requirements', () => {
 
     it('should only contain valid requirement types', () => {
       if (capabilities.requirements?.transfersBlockchain) {
-        const validKeys = ['withdrawalAddressPolicy'];
+        const validKeys = [...COMMON_REQUIREMENT_KEYS, 'withdrawalAddressPolicy'];
         const actualKeys = Object.keys(capabilities.requirements.transfersBlockchain);
         actualKeys.forEach((key) => {
           expect(validKeys).toContain(key);
@@ -80,17 +109,12 @@ describe('Capabilities Requirements', () => {
 
   describe('Requirements and components consistency', () => {
     it('should only have requirements for components that exist', () => {
-      if (capabilities.requirements?.transfersBlockchain) {
-        expect(capabilities.components.transfersBlockchain).toBeDefined();
-      }
-    });
-
-    it('should not have requirements for non-existent components', () => {
       if (capabilities.requirements) {
-        // If requirements exist, they should only reference existing components
-        if (capabilities.requirements.transfersBlockchain) {
-          expect(capabilities.components.transfersBlockchain).toBeDefined();
-        }
+        Object.keys(capabilities.requirements).forEach((component) => {
+          expect(
+            capabilities.components[component as keyof Capabilities['components']]
+          ).toBeDefined();
+        });
       }
     });
   });
